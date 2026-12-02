@@ -1,0 +1,30 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+#
+# Routes pull request runs to the ci-interactive or ci-background runner pool.
+# Copy to .github/workflows/ and replace example-agent[bot] and the agent/ prefix
+# with your own bot account and branch convention.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+# Not in the post's block: least-privilege token for both pools.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: >-
+      ${{ (contains(github.event.pull_request.labels.*.name, 'ci:interactive')
+           || (github.actor != 'example-agent[bot]'
+               && !startsWith(github.head_ref, 'agent/')))
+          && 'ci-interactive' || 'ci-background' }}
+    # Not in the post's block: a job needs steps. Pin actions to a full commit SHA before publishing.
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test

@@ -1,0 +1,35 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+#
+# Routes merge request pipelines to the ci-interactive or ci-background runner pool.
+# Merge into your .gitlab-ci.yml. GitLab picks a job's runner tags before it applies
+# rules:variables, so each pool gets its own job variant.
+
+.test:
+  interruptible: true
+  tags: [$POOL]
+  script:
+    - make test
+
+test-interactive:
+  extends: .test
+  variables:
+    POOL: ci-interactive
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "merge_request_event"
+      when: never
+    - if: $CI_MERGE_REQUEST_LABELS =~ /(^|,)ci:interactive(,|$)/
+    - if: $GITLAB_USER_LOGIN =~ /^(project|group)_\d+_bot/ || $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^agent\//
+      when: never
+    - when: on_success
+
+test-background:
+  extends: .test
+  variables:
+    POOL: ci-background
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "merge_request_event"
+      when: never
+    - if: $CI_MERGE_REQUEST_LABELS =~ /(^|,)ci:interactive(,|$)/
+      when: never
+    - if: $GITLAB_USER_LOGIN =~ /^(project|group)_\d+_bot/ || $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^agent\//
